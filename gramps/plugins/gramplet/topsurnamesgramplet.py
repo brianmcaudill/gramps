@@ -83,11 +83,19 @@ class TopSurnamesGramplet(Gramplet):
 
         cnt = 0
         for person in self.dbstate.db.iter_people():
-            allnames = [person.get_primary_name()] + person.get_alternate_names()
+            primary_name = person.get_primary_name()
+            allnames = [primary_name] + person.get_alternate_names()
             allnames = set([name.get_group_name().strip() for name in allnames])
+            primary_surname = primary_name.get_group_name().strip()
             for surname in allnames:
                 surnames[surname] += 1
-                representative_handle[surname] = person.handle
+                # The samesurnames quick report re-derives the surname from the
+                # representative person's primary name, so prefer a person whose
+                # primary surname matches this group.  Without this, a surname
+                # that a person only carries as an alternate name could become
+                # its representative and open a report for a different surname.
+                if surname == primary_surname or surname not in representative_handle:
+                    representative_handle[surname] = person.handle
             cnt += 1
             if not cnt % _YIELD_INTERVAL:
                 yield True
