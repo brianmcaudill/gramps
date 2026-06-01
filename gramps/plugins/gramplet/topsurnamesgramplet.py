@@ -30,7 +30,9 @@ from collections import defaultdict
 from gramps.gen.plug import Gramplet
 from gramps.gen.config import config
 from gramps.gen.const import GRAMPS_LOCALE as glocale
+from gramps.gen.lib import Person
 from gramps.gen.plug.menu import NumberOption
+from gramps.gen.types import PersonHandle
 
 _ = glocale.translation.sgettext
 
@@ -42,6 +44,38 @@ _ = glocale.translation.sgettext
 _YIELD_INTERVAL = 350
 
 NUM_SURNAMES = _("Number of Surnames to display")
+
+
+# ------------------------------------------------------------------------
+#
+# Helper functions
+#
+# ------------------------------------------------------------------------
+def record_surnames(
+    person: Person,
+    surnames: dict[str, int],
+    representative_handle: dict[str, PersonHandle],
+) -> None:
+    """
+    Tally one person's surnames and choose representatives for them.
+
+    The person is counted under every group name taken from their primary and
+    alternate names.  They become the representative for a surname only when it
+    is their primary group name, or when no representative has been chosen yet.
+    The Same Surnames quick view re-derives the surname from the
+    representative's primary name, so a representative whose primary surname
+    differs would open a report for a different surname than the one clicked.
+    """
+    primary_name = person.get_primary_name()
+    primary_surname = primary_name.get_group_name().strip()
+    allnames = set(
+        name.get_group_name().strip()
+        for name in [primary_name] + person.get_alternate_names()
+    )
+    for surname in allnames:
+        surnames[surname] += 1
+        if surname == primary_surname or surname not in representative_handle:
+            representative_handle[surname] = person.handle
 
 
 # ------------------------------------------------------------------------
@@ -78,24 +112,12 @@ class TopSurnamesGramplet(Gramplet):
 
     def main(self):
         self.set_text(_("Processing...") + "\n")
-        surnames = defaultdict(int)
-        representative_handle = {}
+        surnames: dict[str, int] = defaultdict(int)
+        representative_handle: dict[str, PersonHandle] = {}
 
         cnt = 0
         for person in self.dbstate.db.iter_people():
-            primary_name = person.get_primary_name()
-            allnames = [primary_name] + person.get_alternate_names()
-            allnames = set([name.get_group_name().strip() for name in allnames])
-            primary_surname = primary_name.get_group_name().strip()
-            for surname in allnames:
-                surnames[surname] += 1
-                # The samesurnames quick report re-derives the surname from the
-                # representative person's primary name, so prefer a person whose
-                # primary surname matches this group.  Without this, a surname
-                # that a person only carries as an alternate name could become
-                # its representative and open a report for a different surname.
-                if surname == primary_surname or surname not in representative_handle:
-                    representative_handle[surname] = person.handle
+            record_surnames(person, surnames, representative_handle)
             cnt += 1
             if not cnt % _YIELD_INTERVAL:
                 yield True
