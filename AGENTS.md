@@ -43,7 +43,8 @@ black --check .
 
 ## Architecture
 
-Gramps is a GTK4 genealogy application. The codebase is split into four main packages:
+Gramps is a GTK 3 genealogy application (requires GTK 3.24+; the GUI uses
+`gi.require_version("Gtk", "3.0")`). The codebase is split into four main packages:
 
 ### `gramps/gen/` — Core (no GUI dependency)
 - `lib/` — Data model: `Person`, `Family`, `Event`, `Place`, `Source`, `Citation`, `Repository`, `Media`, `Note`, `Tag`. All inherit from `PrimaryObject` (has a database handle) or `SecondaryObject`.
@@ -51,7 +52,7 @@ Gramps is a GTK4 genealogy application. The codebase is split into four main pac
 - `plug/` — Plugin system core: `BasePluginManager` (singleton), `PluginRegister`, plugin metadata, and base `Plugin` class.
 - `filters/`, `datehandler/`, `display/` — Shared utilities with no GUI imports.
 
-### `gramps/gui/` — GTK4 frontend
+### `gramps/gui/` — GTK 3 frontend
 - `editors/` — Modal dialogs for editing each primary object type.
 - `views/` — Navigation views (People, Families, Events, etc.) that populate the main window.
 - `grampsgui.py` — Main window and view-switching logic.
@@ -242,6 +243,22 @@ Every new `.py` file must include a GPL-2.0-or-later license header with copyrig
 - Tests must use the `unittest` framework — do not use `pytest`.
 - Test files must be named with the `_test.py` suffix (e.g., `mymodule_test.py`). CI discovers tests using `*_test.py`.
 - Place test files in a `test/` subdirectory alongside the module being tested.
+  Add an `__init__.py` to a new `test/` directory so it is importable.
+
+### Regression Tests
+
+Every bug fix must be accompanied by a regression test.
+
+- The test must fail against the unfixed code and pass against your fix. Confirm
+  both directions before submitting — a test that passes without your change
+  proves nothing.
+- Name the test and document its scenario after the bug it guards, including the
+  bug number (e.g., in the test docstring), so the case is not lost over time.
+- Keep the logic testable. When the defect lives in GUI- or database-coupled
+  code (a view, an editor, a gramplet), extract the core logic into a pure,
+  importable function and test that directly rather than driving the GUI. Build
+  inputs from `gramps.gen.lib` objects (`Person`, `Name`, `Surname`, ...) so the
+  test needs neither a display nor an open database.
 
 ### Running Tests
 
